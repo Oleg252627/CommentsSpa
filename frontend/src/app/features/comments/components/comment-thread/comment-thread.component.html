@@ -1,0 +1,89 @@
+<section class="thread" aria-label="Replies">
+  @if (loading()) {
+    <p role="status">Loading replies…</p>
+  }
+
+  @if (loadError()) {
+    <p role="alert">{{ loadError() }}</p>
+  }
+
+  @for (reply of replies(); track reply.id) {
+    <article class="reply">
+      <strong>{{ reply.userName }}</strong>
+      <div class="comment-with-toggle">
+        <p class="reply-text" [innerHTML]="reply.text"></p>
+
+        <button
+          type="button"
+          class="comment-action comment-action--icon"
+          [attr.aria-expanded]="expandedReplyId() === reply.id"
+          [attr.aria-label]="expandedReplyId() === reply.id ? 'Hide replies' : 'Show replies'"
+          [attr.title]="expandedReplyId() === reply.id ? 'Hide replies' : 'Show replies'"
+          (click)="toggleReplies(reply.id)"
+        >
+          <span aria-hidden="true">{{ expandedReplyId() === reply.id ? '▴' : '▾' }}</span>
+        </button>
+      </div>
+
+      @if (reply.attachmentIds.length) {
+        <app-comment-attachments [attachmentIds]="reply.attachmentIds" />
+      }
+
+      @if (expandedReplyId() === reply.id) {
+        <app-comment-thread [parentId]="reply.id" />
+      }
+    </article>
+  } @empty {
+    @if (!loading() && !loadError()) {
+      <p>No replies yet.</p>
+    }
+  }
+
+  @if (page() > 1 || hasNextPage()) {
+    <nav class="thread-actions" aria-label="Reply pages">
+      <button
+        class="comment-action"
+        type="button"
+        [disabled]="page() === 1 || loading() || saving()"
+        (click)="loadReplies(page() - 1)"
+      >
+        Previous
+      </button>
+      <span>Page {{ page() }}</span>
+      <button
+        class="comment-action"
+        type="button"
+        [disabled]="!hasNextPage() || loading() || saving()"
+        (click)="loadReplies(page() + 1)"
+      >
+        Next
+      </button>
+    </nav>
+  }
+
+  @if (showForm()) {
+    <app-comment-form
+      [idPrefix]="'reply-' + parentId()"
+      [canCancel]="true"
+      [submitting]="saving()"
+      [publishError]="saveError()"
+      (submitted)="publishReply($event)"
+      (cancelled)="showForm.set(false); saveError.set('')"
+    />
+  } @else {
+    <button type="button" class="comment-action" (click)="showForm.set(true)">
+      <span aria-hidden="true">↩</span>
+      Reply
+    </button>
+  }
+
+  @if (saving()) {
+    <p role="status">Publishing…</p>
+  } @else if (published()) {
+    <p role="status">Reply published.</p>
+  }
+
+  @if (saveError()) {
+    <p role="alert">{{ saveError() }}</p>
+  }
+</section>

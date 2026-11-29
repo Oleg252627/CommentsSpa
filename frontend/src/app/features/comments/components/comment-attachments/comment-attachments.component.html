@@ -1,0 +1,53 @@
+@if (files$ | async; as files) {
+  @if (files.loading) {
+    <small role="status">Loading attachments…</small>
+  }
+
+  @if (files.error) {
+    <small role="alert">{{ files.error }}</small>
+  }
+
+  @if (files.items.length) {
+    <ul class="attachments" aria-label="Attachments">
+      @for (file of files.items; track file.id) {
+        <li>
+          @if (file.contentType.startsWith('image/')) {
+            <button
+              type="button"
+              class="attachment-thumbnail"
+              [attr.aria-label]="'View ' + file.fileName"
+              (click)="openImage(file, imageDialog)"
+            >
+              <img
+                [src]="'/api/attachments/' + file.id"
+                [alt]="file.fileName"
+                loading="lazy"
+              />
+            </button>
+          } @else {
+            <a
+              [href]="'/api/attachments/' + file.id"
+              target="_blank"
+              rel="noopener"
+            >Open {{ file.fileName }}</a>
+          }
+        </li>
+      }
+    </ul>
+  }
+}
+
+<dialog
+  #imageDialog
+  [attr.aria-label]="selected()?.fileName ?? 'Image preview'"
+  (close)="selected.set(null)"
+>
+  @if (selected(); as file) {
+    <div class="image-dialog">
+      <button type="button" class="comment-action" (click)="imageDialog.close()">
+        Close
+      </button>
+      <img [src]="'/api/attachments/' + file.id" [alt]="file.fileName" />
+    </div>
+  }
+</dialog>

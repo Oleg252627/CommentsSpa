@@ -1,0 +1,139 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: comments
+      POSTGRES_USER: comments
+      POSTGRES_PASSWORD: comments_dev
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "comments", "-d", "comments"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: comments
+      RABBITMQ_DEFAULT_PASS: comments_dev
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  frontend:
+    build:
+      context: ./frontend
+
+  comments-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dotnet
+      args:
+        PROJECT: src/Services/Comments/Comments.Api/Comments.Api.csproj
+        INSTALL_CAPTCHA_DEPS: "true"
+    command: ["Comments.Api.dll"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      LD_PRELOAD: "libuuid.so.1:libfontconfig.so.1:libfreetype.so.6"
+      ConnectionStrings__Comments: "Host=postgres;Port=5432;Database=comments;Username=comments;Password=comments_dev"
+      ConnectionStrings__Redis: "redis:6379"
+      AttachmentsApi__BaseUrl: "http://attachments-api:8080/"
+      RabbitMq__Host: rabbitmq
+      RabbitMq__VirtualHost: "/"
+      RabbitMq__Username: comments
+      RabbitMq__Password: comments_dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  attachments-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dotnet
+      args:
+        PROJECT: src/Services/Attachments/Attachments.Api/Attachments.Api.csproj
+    command: ["Attachments.Api.dll"]
+    environment:
+      ConnectionStrings__Attachments: "Host=postgres;Port=5432;Database=attachments;Username=comments;Password=comments_dev"
+      ConnectionStrings__Redis: "redis:6379"
+      AttachmentStorage__PendingPath: /data/attachments/pending
+      RabbitMq__Host: rabbitmq
+      RabbitMq__VirtualHost: "/"
+      RabbitMq__Username: comments
+      RabbitMq__Password: comments_dev
+    volumes:
+      - attachment-pending:/data/attachments
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  comment-activity:
+    build:
+      context: .
+      dockerfile: Dockerfile.dotnet
+      args:
+        PROJECT: src/Services/CommentActivity/CommentActivity.Api/CommentActivity.Api.csproj
+    command: ["CommentActivity.Api.dll"]
+    environment:
+      RabbitMq__Host: rabbitmq
+      RabbitMq__VirtualHost: "/"
+      RabbitMq__Username: comments
+      RabbitMq__Password: comments_dev
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.dotnet
+      args:
+        PROJECT: src/Gateway/Gateway.csproj
+    command: ["Gateway.dll"]
+    ports:
+      - "127.0.0.1:5262:8080"
+    environment:
+      ReverseProxy__Clusters__comments-api__Destinations__local__Address: "http://comments-api:8080/"
+      ReverseProxy__Clusters__attachments-api__Destinations__local__Address: "http://attachments-api:8080/"
+      ReverseProxy__Clusters__comment-activity__Destinations__local__Address: "http://comment-activity:8080/"
+      ReverseProxy__Clusters__frontend__Destinations__docker__Address: "http://frontend:80/"
+    depends_on:
+      - frontend
+      - comments-api
+      - attachments-api
+      - comment-activity
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  attachment-pending:

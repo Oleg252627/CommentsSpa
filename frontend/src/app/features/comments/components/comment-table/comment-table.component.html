@@ -1,0 +1,77 @@
+<div class="table-card">
+  <table aria-label="Comments">
+    <thead>
+    <tr>
+      @for (column of columns; track column.label) {
+        <th
+          scope="col"
+          [attr.aria-sort]="sort() === column.asc ? 'ascending'
+              : sort() === column.desc ? 'descending' : null"
+        >
+          <button
+            type="button"
+            (click)="sortChanged.emit(sort() === column.asc ? column.desc : column.asc)"
+          >
+            {{ column.label }}
+            @if (sort() === column.asc) {
+              <span aria-hidden="true">↑</span>
+            } @else if (sort() === column.desc) {
+              <span aria-hidden="true">↓</span>
+            }
+          </button>
+        </th>
+      }
+      <th scope="col">Text</th>
+    </tr>
+    </thead>
+
+    <tbody>
+      @for (comment of comments(); track comment.id) {
+        <tr>
+          <th scope="row">{{ comment.userName }}</th>
+          <td>
+        <span class="comment-preview" [attr.title]="comment.email">
+          {{ comment.email }}
+        </span>
+          </td>
+          <td>{{ comment.createdAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+          <td>
+            <div class="comment-with-toggle">
+              <span
+                #textPreview
+                class="comment-preview"
+                [innerHTML]="comment.text"
+                (mouseenter)="textPreview.title = textPreview.textContent"
+              ></span>
+              <button
+                type="button"
+                class="comment-action comment-action--icon"
+                [attr.aria-expanded]="expandedCommentId() === comment.id"
+                [attr.aria-label]="expandedCommentId() === comment.id ? 'Hide replies' : 'Show replies'"
+                [attr.title]="expandedCommentId() === comment.id ? 'Hide replies' : 'Show replies'"
+                (click)="toggleThread(comment.id)"
+              >
+                <span aria-hidden="true">{{ expandedCommentId() === comment.id ? '▴' : '▾' }}</span>
+              </button>
+            </div>
+            @if (comment.attachmentIds.length) {
+              <app-comment-attachments [attachmentIds]="comment.attachmentIds" />
+            }
+          </td>
+        </tr>
+
+        @if (expandedCommentId() === comment.id) {
+          <tr>
+            <td colspan="4">
+              <app-comment-thread [parentId]="comment.id"/>
+            </td>
+          </tr>
+        }
+      } @empty {
+        <tr>
+          <td colspan="4">No comments yet.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

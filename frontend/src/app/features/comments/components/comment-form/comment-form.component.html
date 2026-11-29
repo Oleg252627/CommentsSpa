@@ -1,0 +1,246 @@
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <p>
+    <label [attr.for]="idPrefix() + '-userName'">User Name</label>
+    <input [id]="idPrefix() + '-userName'" formControlName="userName"/>
+    @if (form.controls.userName.touched && form.controls.userName.invalid) {
+      <small role="alert">Use Latin letters and digits.</small>
+    }
+  </p>
+
+  <p>
+    <label [attr.for]="idPrefix() + '-email'">E-mail</label>
+    <input [id]="idPrefix() + '-email'" type="email" formControlName="email"/>
+    @if (form.controls.email.touched && form.controls.email.invalid) {
+      <small role="alert">Enter a valid email address.</small>
+    }
+  </p>
+
+  <p>
+    <label [attr.for]="idPrefix() + '-homePage'">Home page (optional)</label>
+    <input [id]="idPrefix() + '-homePage'" type="url" formControlName="homePage"/>
+    @if (form.controls.homePage.touched && form.controls.homePage.invalid) {
+      <small role="alert">Enter a URL starting with http:// or https://.</small>
+    }
+  </p>
+
+  <div class="text-field">
+    <label [attr.for]="idPrefix() + '-text'">Text</label>
+
+    <div class="editor-toolbar" role="group" aria-label="Text formatting">
+      <button type="button" class="comment-action" (click)="wrapSelection(textEditor, 'i')">
+        <i>i</i>
+      </button>
+
+      <button type="button" class="comment-action" (click)="wrapSelection(textEditor, 'strong')">
+        <strong>strong</strong>
+      </button>
+
+      <button type="button" class="comment-action" (click)="wrapSelection(textEditor, 'code')">
+        <code>code</code>
+      </button>
+
+      <button
+        type="button"
+        class="comment-action"
+        [attr.aria-expanded]="linkOpen()"
+        (click)="linkOpen() ? closeLink() : linkOpen.set(true)"
+      >
+        a
+      </button>
+    </div>
+
+    @if (linkOpen()) {
+      <div class="link-editor">
+        <label [attr.for]="idPrefix() + '-linkUrl'">Link URL</label>
+        <input
+          [id]="idPrefix() + '-linkUrl'"
+          type="url"
+          [formControl]="linkUrl"
+          placeholder="https://example.com"
+          (keydown.enter)="$event.preventDefault(); insertLink(textEditor)"
+        />
+
+        <div class="editor-toolbar">
+          <button type="button" class="comment-action" (click)="insertLink(textEditor)">
+            Insert link
+          </button>
+          <button type="button" class="comment-action" (click)="closeLink()">
+            Cancel
+          </button>
+        </div>
+
+        @if (linkError()) {
+          <small role="alert">{{ linkError() }}</small>
+        }
+      </div>
+    }
+
+    <textarea
+      #textEditor
+      [id]="idPrefix() + '-text'"
+      formControlName="text"
+      rows="5"
+    ></textarea>
+
+    @if (form.controls.text.touched && form.controls.text.invalid) {
+      <small role="alert">Enter a comment.</small>
+    }
+  </div>
+
+  <div class="comment-preview-panel">
+    <button
+      type="button"
+      class="comment-action"
+      [disabled]="!form.controls.text.value.trim() || previewLoading()"
+      (click)="showPreview()"
+    >
+      {{ previewLoading() ? 'Loading preview…' : 'Preview' }}
+    </button>
+
+    @if (previewError()) {
+      <small role="alert">{{ previewError() }}</small>
+    }
+
+    @if (preview(); as result) {
+      @if (result.source === form.controls.text.value) {
+        <div class="preview-content" [innerHTML]="result.html"></div>
+      }
+    }
+  </div>
+
+  <div class="attachment-field">
+    <label [attr.for]="idPrefix() + '-attachments'">Attachments (optional)</label>
+
+    <input
+      #attachmentInput
+      [id]="idPrefix() + '-attachments'"
+      type="file"
+      multiple
+      accept=".jpg,.jpeg,.gif,.png,.txt"
+      [disabled]="hasUnreadyAttachments() || submitting()"
+      (change)="uploadAttachments(attachmentInput)"
+    />
+
+    @for (item of attachments(); track item.key) {
+      <div class="attachment-item">
+        <strong>{{ item.fileName }}</strong>
+
+        @if (item.error) {
+          <small role="alert">{{ item.error }}</small>
+        } @else if (item.job; as job) {
+          @switch (job.status) {
+            @case ('Queued') {
+              <progress aria-label="Waiting in queue"></progress>
+              <span>Waiting in queue…</span>
+            }
+            @case ('Processing') {
+              <progress
+                [attr.max]="job.totalSteps ?? 1"
+                [attr.value]="job.totalSteps ? job.completedSteps : null"
+                aria-label="Attachment processing"
+              ></progress>
+              <span>{{ job.stage ?? 'Processing' }}…</span>
+            }
+            @case ('Ready') {
+              @if (job.attachmentId; as attachmentId) {
+                @if (item.fileName.toLowerCase().endsWith('.txt')) {
+                  <a
+                    [href]="'/api/attachments/' + attachmentId"
+                    target="_blank"
+                    rel="noopener"
+                  >Open file</a>
+                } @else {
+                  <img
+                    class="attachment-thumbnail"
+                    [src]="'/api/attachments/' + attachmentId"
+                    [alt]="'Preview of ' + item.fileName"
+                  />
+                }
+              }
+            }
+          }
+        } @else {
+          <progress
+            max="100"
+            [attr.value]="item.uploadPercent"
+            aria-label="File upload"
+          ></progress>
+          <span>Waiting to upload or uploading…</span>
+        }
+
+        @if (item.error || item.job?.status === 'Ready') {
+          <button
+            type="button"
+            class="comment-action"
+            [disabled]="removingAttachment() || submitting()"
+            (click)="removeAttachment(item.key)"
+          >
+            Remove
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  @if (removeError()) {
+    <small role="alert">{{ removeError() }}</small>
+  }
+
+  <div class="captcha-field">
+    <label [attr.for]="idPrefix() + '-captchaAnswer'">CAPTCHA</label>
+
+    <div class="captcha-image-row">
+      @if (captcha(); as challenge) {
+        <img
+          [src]="challenge.imageDataUrl"
+          width="220"
+          height="72"
+          alt="CAPTCHA verification code"
+        />
+      }
+
+      <button
+        type="button"
+        class="comment-action"
+        [disabled]="captchaLoading() || submitting()"
+        (click)="refreshCaptcha()"
+      >
+        {{ captchaLoading() ? 'Loading…' : 'New image' }}
+      </button>
+    </div>
+
+    <input
+      [id]="idPrefix() + '-captchaAnswer'"
+      formControlName="captchaAnswer"
+      autocomplete="off"
+      spellcheck="false"
+    />
+
+    @if (form.controls.captchaAnswer.touched && form.controls.captchaAnswer.invalid) {
+      <small role="alert">Enter the six letters or digits from the image.</small>
+    }
+
+    @if (captchaError()) {
+      <small role="alert">{{ captchaError() }}</small>
+    }
+  </div>
+
+  @if (publishError()) {
+    <p class="publish-error" role="alert">{{ publishError() }}</p>
+  }
+
+  <div class="form-actions">
+    @if (canCancel()) {
+      <button
+        type="button"
+        class="form-cancel"
+        [disabled]="removingAttachment() || submitting()"
+        (click)="cancelled.emit()"
+      >
+        Cancel
+      </button>
+    }
+
+    <button type="submit" [disabled]="submitting() || !captcha() || hasUnreadyAttachments() || removingAttachment()">Publish</button>
+  </div>
+</form>

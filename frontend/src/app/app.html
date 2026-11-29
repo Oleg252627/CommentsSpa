@@ -1,0 +1,36 @@
+<main>
+  <h1>Comments</h1>
+  <app-comment-form [submitting]="saving()" [publishError]="error()" (submitted)="publish($event)" />
+
+  @if (listError()) {
+    <p role="alert">{{ listError() }}</p>
+  }
+
+  <app-comment-table
+    [comments]="comments()"
+    [sort]="sort()"
+    (sortChanged)="changeSort($event)"
+  />
+
+  @if (page() > 1 || hasNextPage()) {
+    <nav class="pagination" aria-label="Comment pages">
+      <button
+        type="button"
+        [disabled]="page() === 1 || loadingComments()"
+        (click)="changePage(page() - 1)"
+      >
+        Previous
+      </button>
+
+      <span>Page {{ page() }}</span>
+
+      <button
+        type="button"
+        [disabled]="!hasNextPage() || loadingComments()"
+        (click)="changePage(page() + 1)"
+      >
+        Next
+      </button>
+    </nav>
+  }
+</main>

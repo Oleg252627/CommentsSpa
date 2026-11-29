@@ -1,0 +1,22 @@
+{
+  "/graphql": {
+    "target": "http://localhost:5262"
+  },
+  "/api/captcha": {
+    "target": "http://localhost:5262"
+  },
+  "/api/attachments": {
+    "target": "http://localhost:5262"
+  },
+  "/api/attachments/**": {
+    "target": "http://localhost:5262"
+  },
+  "/hubs/comments": {
+    "target": "http://localhost:5262",
+    "ws": true
+  },
+  "/hubs/comments/**": {
+    "target": "http://localhost:5262",
+    "ws": true
+  }
+}

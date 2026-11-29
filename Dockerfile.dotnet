@@ -1,0 +1,23 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+ARG PROJECT
+COPY . .
+RUN dotnet publish "$PROJECT" -c Release -o /out /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+
+ARG INSTALL_CAPTCHA_DEPS=false
+RUN if [ "$INSTALL_CAPTCHA_DEPS" = "true" ]; then \
+      apt-get update && \
+      apt-get install -y --no-install-recommends libfontconfig1 libfreetype6 libuuid1 fonts-dejavu-core && \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
+
+ENV ASPNETCORE_HTTP_PORTS=8080
+
+COPY --from=build /out/ ./
+
+EXPOSE 8080
+ENTRYPOINT ["dotnet"]
