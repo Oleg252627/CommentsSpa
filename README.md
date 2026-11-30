@@ -2,6 +2,19 @@
 
 An educational single-page application for posting comments and threaded replies. The backend is built with .NET 10 and Entity Framework Core, the frontend uses Angular, and PostgreSQL is the primary database. The application and its infrastructure run with Docker Compose.
 
+## Live demo
+
+[Open Comments SPA](https://commentsspa-oleg.westeurope.cloudapp.azure.com/)
+
+Comments SPA is deployed on an Azure virtual machine running Ubuntu
+Server 24.04 LTS. Docker Compose runs the Angular frontend, the .NET
+services, PostgreSQL, RabbitMQ, and Redis.
+
+Caddy terminates HTTPS and forwards requests to the application gateway
+at `127.0.0.1:5262`. The gateway routes requests to the frontend, the
+GraphQL API, the attachment API, and the SignalR hub. PostgreSQL,
+RabbitMQ Management, and Redis are accessible only from the VM.
+
 ## Features
 
 - Create comments and replies with client-side and server-side validation for User Name, E-mail, Home page, CAPTCHA, and comment text.
